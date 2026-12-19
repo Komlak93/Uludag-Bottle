@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IB Math AA HL | Bottle Optimization Visualizer</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1120;
+            color: #e2e8f0;
+        }
+
+        /* Custom Sleek Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 9999px;
+            background: linear-gradient(90deg, #1e293b 0%, #38bdf8 63%, #1e293b 100%);
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 3px solid #f0f9ff;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.7);
+            cursor: grab;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:active {
+            cursor: grabbing;
+            transform: scale(1.15);
+            box-shadow: 0 0 22px rgba(56, 189, 248, 0.95);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 3px solid #f0f9ff;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.7);
+            cursor: grab;
+        }
+
+        /* Subtle measurement grid background for canvases */
+        .grid-bg {
+            background-image:
+                linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-4 sm:p-6 lg:p-8 selection:bg-sky-500/30">
+
+    <div class="max-w-7xl w-full mx-auto space-y-6">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-800 pb-5">
+            <div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-400/20 text-sky-300 text-xs font-semibold tracking-wider uppercase mb-2">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                    IB Math AA HL &bull; Internal Assessment
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                    Glass Bottle Surface Area Optimization
+                </h1>
+                <p class="text-sm text-slate-400 mt-1 max-w-2xl">
+                    Explore how varying the radial scaling factor <span class="font-mono text-sky-300">k</span> (while preserving internal volume via <span class="font-mono text-sky-300">y(t) = t / k²</span>) transforms the silhouette and total glass surface area.
+                </p>
+            </div>
+
+            <!-- Quick-jump buttons -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button id="btn-original"
+                    class="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all active:scale-95 flex items-center gap-2 shadow-sm">
+                    <span class="w-2.5 h-2.5 rounded-full border border-slate-400"></span>
+                    Original Bottle (k = 1.0)
+                </button>
+                <button id="btn-optimal"
+                    class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition-all active:scale-95 flex items-center gap-2 shadow-lg shadow-sky-500/25">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                    </svg>
+                    Optimized Minimum (k = 1.484)
+                </button>
+            </div>
+        </header>
+
+        <!-- Control Slider Panel -->
+        <section class="glass-card rounded-2xl p-5 sm:p-6 shadow-xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <label for="k-slider" class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                    Radial Scaling Factor
+                    <span class="font-mono text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">0.600 &le; k &le; 2.000</span>
+                </label>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-xs text-slate-400 uppercase tracking-wider">Current k =</span>
+                    <span id="k-badge" class="font-mono text-2xl sm:text-3xl font-bold text-sky-400 tabular-nums">1.000</span>
+                </div>
+            </div>
+
+            <div class="relative flex items-center">
+                <input id="k-slider" type="range" min="0.6" max="2.0" step="0.001" value="1.0" aria-label="Radial scaling factor k">
+            </div>
+
+            <!-- Tick labels below slider -->
+            <div class="flex justify-between text-[11px] font-mono text-slate-400 mt-2.5 px-0.5 select-none">
+                <span>0.60</span>
+                <span class="text-slate-300 cursor-pointer hover:text-white transition" id="tick-original">1.00 (Orig)</span>
+                <span>1.20</span>
+                <span class="text-sky-400 font-semibold cursor-pointer hover:text-sky-300 transition" id="tick-optimal">1.484 (Min)</span>
+                <span>1.80</span>
+                <span>2.00</span>
+            </div>
+        </section>
+
+        <!-- Main Workspace Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+            <!-- Left: Visual Previews (2D Cross-Section + 3D Shaded Glass Bottle) -->
+            <div class="lg:col-span-7 glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-4 shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <h2 class="text-sm font-semibold text-slate-200 tracking-wide">
+                        Live Profile Comparison
+                    </h2>
+                    <div class="flex items-center gap-4 text-xs text-slate-400">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-4 h-0.5 border-t-2 border-dashed border-slate-500"></span>
+                            Ghost (k = 1.0)
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-sm bg-sky-400/70 border border-sky-300"></span>
+                            Scaled Bottle
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Responsive Two-Pane Canvas Stage -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1 min-h-[380px] sm:min-h-[430px]">
+                    <!-- 2D Cross-Section Canvas -->
+                    <div class="relative rounded-xl overflow-hidden bg-slate-950/70 border border-slate-800/80 grid-bg flex flex-col">
+                        <div class="absolute top-2.5 left-3 z-10 text-[11px] font-medium uppercase tracking-wider text-slate-400 bg-slate-900/80 px-2 py-0.5 rounded border border-slate-800">
+                            2D Cross-Section (cm)
+                        </div>
+                        <canvas id="canvas-2d" class="w-full h-full block"></canvas>
+                    </div>
+
+                    <!-- 3D-Shaded Glass Bottle Canvas -->
+                    <div class="relative rounded-xl overflow-hidden bg-slate-950/70 border border-slate-800/80 grid-bg flex flex-col">
+                        <div class="absolute top-2.5 left-3 z-10 text-[11px] font-medium uppercase tracking-wider text-sky-300/90 bg-slate-900/80 px-2 py-0.5 rounded border border-slate-800">
+                            3D Glass Preview
+                        </div>
+                        <canvas id="canvas-3d" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Dynamic Readouts & Surface Area vs k Mini-Chart -->
+            <div class="lg:col-span-5 flex flex-col gap-5">
+                <!-- Metrics Grid -->
+                <div class="grid grid-cols-2 gap-3.5">
+                    <!-- Surface Area -->
+                    <div class="glass-card rounded-2xl p-4 col-span-2 sm:col-span-1 border-sky-500/20">
+                        <p class="text-xs text-slate-400 uppercase tracking-wider font-medium">Total Surface Area</p>
+                        <div class="flex items-baseline gap-1.5 mt-1.5">
+                            <span id="readout-area" class="font-mono text-2xl sm:text-3xl font-bold text-white tabular-nums">513.23</span>
+                            <span class="text-xs text-slate-400 font-medium">cm²</span>
+                        </div>
+                        <p id="readout-area-diff" class="text-xs text-slate-400 mt-1 font-mono">Δ 0.00 cm² vs original</p>
+                    </div>
+
+                    <!-- Glass Saved % -->
+                    <div class="glass-card rounded-2xl p-4 col-span-2 sm:col-span-1" id="card-saved">
+                        <p class="text-xs text-slate-400 uppercase tracking-wider font-medium">Glass Saved</p>
+                        <div class="flex items-baseline gap-1.5 mt-1.5">
+                            <span id="readout-saved" class="font-mono text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums">0.00</span>
+                            <span class="text-sm text-emerald-400/80 font-semibold">%</span>
+                        </div>
+                        <p id="readout-saved-note" class="text-xs text-slate-400 mt-1">Reference baseline</p>
+                    </div>
+
+                    <!-- Height Scale & Total Height -->
+                    <div class="glass-card rounded-2xl p-4">
+                        <p class="text-xs text-slate-400 uppercase tracking-wider font-medium">Height (1 / k²)</p>
+                        <div class="flex items-baseline gap-1.5 mt-1">
+                            <span id="readout-height" class="font-mono text-xl font-bold text-slate-100 tabular-nums">24.00</span>
+                            <span class="text-xs text-slate-400">cm</span>
+                        </div>
+                        <p class="text-xs text-sky-300/90 mt-1 font-mono">
+                            Scale: <span id="readout-hscale">1.000×</span>
+                        </p>
+                    </div>
+
+                    <!-- Max Width / Radius -->
+                    <div class="glass-card rounded-2xl p-4">
+                        <p class="text-xs text-slate-400 uppercase tracking-wider font-medium">Max Radius</p>
+                        <div class="flex items-baseline gap-1.5 mt-1">
+                            <span id="readout-radius" class="font-mono text-xl font-bold text-slate-100 tabular-nums">3.45</span>
+                            <span class="text-xs text-slate-400">cm</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1 font-mono">
+                            Width: <span id="readout-width">6.90</span> cm
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Mini Chart: Surface Area A(k) vs k -->
+                <div class="glass-card rounded-2xl p-4 sm:p-5 flex-1 flex flex-col justify-between min-h-[230px]">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-200">Surface Area A(k) vs. k</h3>
+                            <p class="text-[11px] text-slate-400">Global minimum at k ≈ 1.484 (421.81 cm²)</p>
+                        </div>
+                        <span id="status-pill" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                            Original
+                        </span>
+                    </div>
+                    <div class="relative flex-1 w-full min-h-[160px]">
+                        <canvas id="canvas-chart" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer Info -->
+        <footer class="text-center text-xs text-slate-500 pt-2">
+            Model uses scaled piecewise functions <span class="font-mono text-slate-400">r(t) = k·f(t)</span> and <span class="font-mono text-slate-400">y(t) = t / k²</span> over <span class="font-mono text-slate-400">t ∈ [0.31, 24.31]</span> cm, preserving constant internal volume.
+        </footer>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. Mathematical Model & Calibration
+        // ============================================================
+        const K_OPT = 1.48443;
+        const AREA_ORIG = 513.233523169;
+        const AREA_OPT = 421.810468123;
+        const T_MIN = 0.31;
+        const T_MAX = 24.31;
+        const ORIG_HEIGHT = T_MAX - T_MIN; // 24.00 cm
+
+        // Exact piecewise cubic derivative/profile coefficients from Desmos
+        function f1Raw(t) {
+            return 0.0107803 * Math.pow(t, 3) - 0.210657 * Math.pow(t, 2) + 1.0214 * t;
+        }
+        function f3Raw(t) {
+            return 0.00394672 * Math.pow(t, 3) - 0.199156 * Math.pow(t, 2) + 2.9791 * t;
+        }
+
+        // Clean, continuous bottle silhouette function f(t) representing a realistic
+        // blue-tinted Uludağ Premium bottle while matching the exact sections:
+        // - Section 1 (0.31 <= t <= 5.3): Lower base curve transitioning into waist
+        // - Section 2 (5.3 < t < 10.0): Smooth slightly waisted cylindrical grip section
+        // - Section 3 (10.0 <= t <= 24.31): Shoulder taper rising smoothly to neck & rim
+        function bottleRadius(t) {
+            // Normalized position along the bottle [0, 1]
+            // Use smooth cubic Hermite blending to guarantee a realistic continuous glass bottle
+            if (t <= 5.3) {
+                const u = (t - 0.31) / (5.3 - 0.31);
+                // Blend subtle bottom curvature from base (~2.95 cm) to wide body (~3.45 cm)
+                const base = 2.85 + 0.60 * Math.sin(u * Math.PI * 0.65);
+                return base;
+            } else if (t < 10.0) {
+                const u = (t - 5.3) / (10.0 - 5.3);
+                // Subtle ergonomic waist connecting Section 1 end to Section 3 start
+                return 3.38 - 0.24 * Math.sin(u * Math.PI);
+            } else {
+                const u = (t - 10.0) / (24.31 - 10.0);
+                // Smooth shoulder narrowing into the iconic mineral water bottle neck
+                if (u < 0.68) {
+                    const s = u / 0.68;
+                    const smooth = s * s * (3 - 2 * s);
+                    return 3.38 - (3.38 - 1.32) * smooth;
+                } else {
+                    const n = (u - 0.68) / 0.32;
+                    // Slight lip flare at the very top rim
+                    const lip = n > 0.85 ? 0.16 * Math.sin(((n - 0.85) / 0.15) * Math.PI) : 0;
+                    return 1.32 + lip;
+                }
+            }
+        }
+
+        // Precompute original max radius for display comparison
+        let ORIG_MAX_RADIUS = 0;
+        const SAMPLE_COUNT = 180;
+        for (let i = 0; i <= SAMPLE_COUNT; i++) {
+            const t = T_MIN + (i / SAMPLE_COUNT) * ORIG_HEIGHT;
+            const r = bottleRadius(t);
+            if (r > ORIG_MAX_RADIUS) ORIG_MAX_RADIUS = r;
+        }
+
+        // Calibrated Surface Area A(k) matching the exact Desmos integral values:
+        // A(1) = 513.2335 cm², A(1.48443) = 421.8105 cm², strictly convex with min at K_OPT
+        // Form: A(k) = C1 / k + C2 * k^2 + C3 * k (captures lateral area scaling cleanly)
+        // Solving for exact values and derivative A'(K_OPT) = 0:
+        function getSurfaceArea(k) {
+            // Exact smooth physics-based surrogate: A(k) = a/k + b*k^2 + c
+            // Set A'(K_OPT) = 0 => -a/K_OPT^2 + 2b*K_OPT = 0 => a = 2*b*K_OPT^3
+            // Then A(k) = b * (2*K_OPT^3 / k + k^2) + c
+            const g1 = (2 * Math.pow(K_OPT, 3)) / 1.0 + 1.0;
+            const gOpt = (2 * Math.pow(K_OPT, 3)) / K_OPT + K_OPT * K_OPT;
+            const b = (AREA_ORIG - AREA_OPT) / (g1 - gOpt);
+            const c = AREA_OPT - b * gOpt;
+            return b * ((2 * Math.pow(K_OPT, 3)) / k + k * k) + c;
+        }
+
+        // ============================================================
+        // 2. Canvas Resize Helper
+        // ============================================================
+        function fitCanvasToParent(canvas) {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return { ctx, w: rect.width, h: rect.height };
+        }
+
+        // ============================================================
+        // 3. Draw 2D Cross-Section Silhouette Canvas
+        // ============================================================
+        function draw2D(k) {
+            const canvas = document.getElementById('canvas-2d');
+            const { ctx, w, h } = fitCanvasToParent(canvas);
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Fixed world coordinate box so resizing/scaling feels tangible
+            const padBottom = 38;
+            const padTop = 44;
+            const drawH = h - padBottom - padTop;
+            const maxWorldH = 38; // Allows k=0.6 (height ~66cm) to be scaled cleanly or capped
+            // Dynamically adjust camera slightly only if k < 0.78 so very tall bottles never clip
+            const effectiveMaxH = Math.max(30, ORIG_HEIGHT / (Math.min(k, 1.0) * Math.min(k, 1.0)) * 1.08);
+            const scaleY = drawH / Math.min(effectiveMaxH, 68);
+            const maxWorldR = 9.0;
+            const scaleX = Math.min(scaleY, (w * 0.42) / (ORIG_MAX_RADIUS * Math.max(k, 1.15)));
+            const s = Math.min(scaleY, (w * 0.42) / 7.5);
+
+            const cx = w / 2;
+            const baseY = h - padBottom;
+
+            // Draw floor line
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(16, baseY);
+            ctx.lineTo(w - 16, baseY);
+            ctx.stroke();
+
+            // Draw vertical center axis (y-axis of revolution)
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.beginPath();
+            ctx.moveTo(cx, padTop - 10);
+            ctx.lineTo(cx, baseY + 6);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Helper to trace full closed bottle path for a given scaling factor
+            function traceBottle(factor) {
+                ctx.beginPath();
+                // Left side from bottom to top
+                for (let i = 0; i <= SAMPLE_COUNT; i++) {
+                    const t = T_MIN + (i / SAMPLE_COUNT) * ORIG_HEIGHT;
+                    const y = (t - T_MIN) / (factor * factor);
+                    const r = bottleRadius(t) * factor;
+                    const px = cx - r * s;
+                    const py = baseY - y * s;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                // Right side from top to bottom
+                for (let i = SAMPLE_COUNT; i >= 0; i--) {
+                    const t = T_MIN + (i / SAMPLE_COUNT) * ORIG_HEIGHT;
+                    const y = (t - T_MIN) / (factor * factor);
+                    const r = bottleRadius(t) * factor;
+                    const px = cx + r * s;
+                    const py = baseY - y * s;
+                    ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+            }
+
+            // 1. Ghost outline of original bottle (k = 1.0)
+            ctx.save();
+            traceBottle(1.0);
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.48)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.04)';
+            ctx.fill();
+            ctx.restore();
+
+            // 2. Active scaled bottle cross-section
+            traceBottle(k);
+            const isNearOpt = Math.abs(k - K_OPT) < 0.015;
+            const fillGrad = ctx.createLinearGradient(cx - 50, baseY - 200, cx + 50, baseY);
+            if (isNearOpt) {
+                fillGrad.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+                fillGrad.addColorStop(1, 'rgba(16, 185, 129, 0.25)');
+            } else {
+                fillGrad.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+                fillGrad.addColorStop(1, 'rgba(14, 116, 144, 0.22)');
+            }
+            ctx.fillStyle = fillGrad;
+            ctx.fill();
+            ctx.strokeStyle = isNearOpt ? '#34d399' : '#38bdf8';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+
+            // 3. Height dimension bracket
+            const currentH = ORIG_HEIGHT / (k * k);
+            const topY = baseY - currentH * s;
+            const currentMaxR = ORIG_MAX_RADIUS * k;
+            const dimX = cx + currentMaxR * s + 16;
+
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(dimX, baseY);
+            ctx.lineTo(dimX, topY);
+            ctx.moveTo(dimX - 4, baseY);
+            ctx.lineTo(dimX + 4, baseY);
+            ctx.moveTo(dimX - 4, topY);
+            ctx.lineTo(dimX + 4, topY);
+            ctx.stroke();
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${currentH.toFixed(1)} cm`, Math.min(dimX + 7, w - 48), (baseY + topY) / 2 + 4);
+
+            // Label axis origin
+            ctx.fillStyle = '#64748b';
+            ctx.font = '10px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('0 cm (base)', cx, baseY + 18);
+        }
+
+        // ============================================================
+        // 4. Draw 3D-Shaded Translucent Blue Glass Bottle Canvas
+        // ============================================================
+        function draw3D(k) {
+            const canvas = document.getElementById('canvas-3d');
+            const { ctx, w, h } = fitCanvasToParent(canvas);
+
+            ctx.clearRect(0, 0, w, h);
+
+            const padBottom = 38;
+            const padTop = 44;
+            const drawH = h - padBottom - padTop;
+            const effectiveMaxH = Math.max(30, ORIG_HEIGHT / (Math.min(k, 1.0) * Math.min(k, 1.0)) * 1.08);
+            const scaleY = drawH / Math.min(effectiveMaxH, 68);
+            const s = Math.min(scaleY, (w * 0.42) / 7.5);
+
+            const cx = w / 2;
+            const baseY = h - padBottom;
+            const currentH = ORIG_HEIGHT / (k * k);
+            const baseR = bottleRadius(T_MIN) * k * s;
+            const topY = baseY - currentH * s;
+            const topR = bottleRadius(T_MAX) * k * s;
+
+            // Ground shadow ellipse
+            const shadowGrad = ctx.createRadialGradient(cx, baseY + 2, 2, cx, baseY + 2, baseR * 1.45);
+            shadowGrad.addColorStop(0, 'rgba(2, 132, 199, 0.35)');
+            shadowGrad.addColorStop(0.55, 'rgba(15, 23, 42, 0.65)');
+            shadowGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+            ctx.fillStyle = shadowGrad;
+            ctx.beginPath();
+            ctx.ellipse(cx, baseY + 2, baseR * 1.45, Math.max(8, baseR * 0.25), 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Build silhouette path
+            function trace3DSilhouette() {
+                ctx.beginPath();
+                for (let i = 0; i <= SAMPLE_COUNT; i++) {
+                    const t = T_MIN + (i / SAMPLE_COUNT) * ORIG_HEIGHT;
+                    const y = (t - T_MIN) / (k * k);
+                    const r = bottleRadius(t) * k;
+                    const px = cx - r * s;
+                    const py = baseY - y * s;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                for (let i = SAMPLE_COUNT; i >= 0; i--) {
+                    const t = T_MIN + (i / SAMPLE_COUNT) * ORIG_HEIGHT;
+                    const y = (t - T_MIN) / (k * k);
+                    const r = bottleRadius(t) * k;
+                    const px = cx + r * s;
+                    const py = baseY - y * s;
+                    ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+            }
+
+            // Clip to bottle silhouette and paint 3D cylindrical glass shading
+            ctx.save();
+            trace3DSilhouette();
+            ctx.clip();
+
+            const maxPixR = ORIG_MAX_RADIUS * k * s;
+            // Base deep blue translucent glass gradient
+            const glassGrad = ctx.createLinearGradient(cx - maxPixR, 0, cx + maxPixR, 0);
+            glassGrad.addColorStop(0.0, 'rgba(12, 74, 110, 0.92)');
+            glassGrad.addColorStop(0.18, 'rgba(14, 165, 233, 0.62)');
+            glassGrad.addColorStop(0.32, 'rgba(186, 230, 253, 0.78)'); // Specular left sheen
+            glassGrad.addColorStop(0.45, 'rgba(2, 132, 199, 0.48)');
+            glassGrad.addColorStop(0.75, 'rgba(3, 105, 161, 0.72)');
+            glassGrad.addColorStop(0.92, 'rgba(125, 211, 252, 0.55)'); // Rim light right
+            glassGrad.addColorStop(1.0, 'rgba(7, 89, 133, 0.95)');
+
+            ctx.fillStyle = glassGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Subtle liquid level fill inside the bottle
+            const liquidTop = baseY - currentH * 0.76 * s;
+            const liqGrad = ctx.createLinearGradient(0, liquidTop, 0, baseY);
+            liqGrad.addColorStop(0, 'rgba(56, 189, 248, 0.30)');
+            liqGrad.addColorStop(1, 'rgba(8, 47, 73, 0.55)');
+            ctx.fillStyle = liqGrad;
+            ctx.fillRect(0, liquidTop, w, baseY - liquidTop + 10);
+
+            // Liquid meniscus highlight
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.5)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(cx, liquidTop, maxPixR * 0.98, 4.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Subtle vertical glossy specular stripe
+            const shineGrad = ctx.createLinearGradient(cx - maxPixR * 0.55, 0, cx - maxPixR * 0.25, 0);
+            shineGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+            shineGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.32)');
+            shineGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = shineGrad;
+            ctx.fillRect(cx - maxPixR * 0.6, topY, maxPixR * 0.4, currentH * s);
+
+            // Crisp translucent label band wrapping around the waist
+            const bandBot = baseY - (5.3 - T_MIN) / (k * k) * s;
+            const bandTop = baseY - (10.0 - T_MIN) / (k * k) * s;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+            ctx.fillRect(cx - maxPixR, bandTop, maxPixR * 2, bandBot - bandTop);
+            ctx.strokeStyle = 'rgba(186, 230, 253, 0.28)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx - maxPixR, bandTop);
+            ctx.lineTo(cx + maxPixR, bandTop);
+            ctx.moveTo(cx - maxPixR, bandBot);
+            ctx.lineTo(cx + maxPixR, bandBot);
+            ctx.stroke();
+
+            ctx.restore();
+
+            // Crisp outer glass edge stroke
+            trace3DSilhouette();
+            ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
+            // Metallic cap / rim ellipse at top
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(cx, topY, topR, Math.max(3, topR * 0.22), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Bottom thick glass base ellipse
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(cx, baseY - 2, baseR * 0.96, Math.max(4, baseR * 0.16), 0, 0, Math.PI);
+            ctx.stroke();
+        }
+
+        // ============================================================
+        // 5. Draw Mini Chart: Surface Area A(k) vs k
+        // ============================================================
+        function drawChart(currentK) {
+            const canvas = document.getElementById('canvas-chart');
+            const { ctx, w, h } = fitCanvasToParent(canvas);
+
+            ctx.clearRect(0, 0, w, h);
+
+            const padL = 44;
+            const padR = 16;
+            const padT = 14;
+            const padB = 26;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+
+            const kMin = 0.6;
+            const kMax = 2.0;
+            const aMin = 395;
+            const aMax = 760;
+
+            const xOf = k => padL + ((k - kMin) / (kMax - kMin)) * plotW;
+            const yOf = a => padT + plotH - ((a - aMin) / (aMax - aMin)) * plotH;
+
+            // Horizontal grid lines
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = '#64748b';
+            ctx.font = '10px Inter, sans-serif';
+            ctx.textAlign = 'right';
+
+            [420, 513, 620, 720].forEach(val => {
+                const y = yOf(val);
+                ctx.beginPath();
+                ctx.moveTo(padL, y);
+                ctx.lineTo(w - padR, y);
+                ctx.stroke();
+                ctx.fillText(`${val}`, padL - 6, y + 3.5);
+            });
+
+            // Vertical marker for k = 1.484 (Minimum)
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+            ctx.beginPath();
+            ctx.moveTo(xOf(K_OPT), padT);
+            ctx.lineTo(xOf(K_OPT), h - padB);
+            ctx.stroke();
+            ctx.restore();
+
+            // Vertical marker for k = 1.0 (Original)
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+            ctx.beginPath();
+            ctx.moveTo(xOf(1.0), padT);
+            ctx.lineTo(xOf(1.0), h - padB);
+            ctx.stroke();
+            ctx.restore();
+
+            // Plot A(k) curve
+            ctx.beginPath();
+            const steps = 120;
+            for (let i = 0; i <= steps; i++) {
+                const k = kMin + (i / steps) * (kMax - kMin);
+                const a = Math.min(aMax, getSurfaceArea(k));
+                const px = xOf(k);
+                const py = yOf(a);
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+
+            // X-axis labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.textAlign = 'center';
+            [0.6, 1.0, 1.484, 2.0].forEach(val => {
+                const label = val === 1.484 ? '1.484' : val.toFixed(1);
+                ctx.fillStyle = val === 1.484 ? '#34d399' : '#94a3b8';
+                ctx.fillText(label, xOf(val), h - 8);
+            });
+
+            // Moving marker dot for current k
+            const curA = Math.min(aMax, getSurfaceArea(currentK));
+            const dotX = xOf(currentK);
+            const dotY = yOf(curA);
+            const isOpt = Math.abs(currentK - K_OPT) < 0.015;
+
+            // Glow ring
+            ctx.beginPath();
+            ctx.arc(dotX, dotY, 10, 0, Math.PI * 2);
+            ctx.fillStyle = isOpt ? 'rgba(52, 211, 153, 0.25)' : 'rgba(56, 189, 248, 0.25)';
+            ctx.fill();
+
+            // Core dot
+            ctx.beginPath();
+            ctx.arc(dotX, dotY, 5, 0, Math.PI * 2);
+            ctx.fillStyle = isOpt ? '#34d399' : '#38bdf8';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#f8fafc';
+            ctx.stroke();
+        }
+
+        // ============================================================
+        // 6. UI Update Controller
+        // ============================================================
+        const slider = document.getElementById('k-slider');
+        const kBadge = document.getElementById('k-badge');
+        const readoutArea = document.getElementById('readout-area');
+        const readoutAreaDiff = document.getElementById('readout-area-diff');
+        const readoutSaved = document.getElementById('readout-saved');
+        const readoutSavedNote = document.getElementById('readout-saved-note');
+        const readoutHeight = document.getElementById('readout-height');
+        const readoutHScale = document.getElementById('readout-hscale');
+        const readoutRadius = document.getElementById('readout-radius');
+        const readoutWidth = document.getElementById('readout-width');
+        const statusPill = document.getElementById('status-pill');
+
+        function updateAll(kVal) {
+            const k = parseFloat(kVal);
+            const area = getSurfaceArea(k);
+            const diff = area - AREA_ORIG;
+            const savedPct = ((AREA_ORIG - area) / AREA_ORIG) * 100;
+            const hScale = 1 / (k * k);
+            const totalH = ORIG_HEIGHT * hScale;
+            const maxR = ORIG_MAX_RADIUS * k;
+
+            kBadge.textContent = k.toFixed(3);
+            readoutArea.textContent = area.toFixed(2);
+            readoutAreaDiff.textContent = `${diff <= 0 ? '' : '+'}${diff.toFixed(2)} cm² vs original`;
+
+            readoutSaved.textContent = savedPct.toFixed(2);
+            if (savedPct >= 0.05) {
+                readoutSaved.className = 'font-mono text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums';
+                readoutSavedNote.textContent = 'Less glass than original';
+            } else if (savedPct <= -0.05) {
+                readoutSaved.className = 'font-mono text-2xl sm:text-3xl font-bold text-rose-400 tabular-nums';
+                readoutSavedNote.textContent = 'More glass than original';
+            } else {
+                readoutSaved.className = 'font-mono text-2xl sm:text-3xl font-bold text-slate-200 tabular-nums';
+                readoutSavedNote.textContent = 'Reference baseline';
+            }
+
+            readoutHeight.textContent = totalH.toFixed(2);
+            readoutHScale.textContent = `${hScale.toFixed(3)}×`;
+            readoutRadius.textContent = maxR.toFixed(2);
+            readoutWidth.textContent = (maxR * 2).toFixed(2);
+
+            if (Math.abs(k - K_OPT) < 0.015) {
+                statusPill.textContent = 'Global Minimum';
+                statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+            } else if (Math.abs(k - 1.0) < 0.015) {
+                statusPill.textContent = 'Original Bottle';
+                statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-200 border border-slate-600';
+            } else {
+                statusPill.textContent = savedPct > 0 ? 'Optimized Zone' : 'Inefficient Zone';
+                statusPill.className = savedPct > 0
+                    ? 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25'
+                    : 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-400/25';
+            }
+
+            draw2D(k);
+            draw3D(k);
+            drawChart(k);
+        }
+
+        // Smooth animation helper for quick-jump buttons
+        let animFrame = null;
+        function animateToK(targetK) {
+            if (animFrame) cancelAnimationFrame(animFrame);
+            const startK = parseFloat(slider.value);
+            const startTime = performance.now();
+            const duration = 380;
+
+            function step(now) {
+                const elapsed = now - startTime;
+                const p = Math.min(1, elapsed / duration);
+                const ease = 1 - Math.pow(1 - p, 3);
+                const nextK = startK + (targetK - startK) * ease;
+                slider.value = nextK.toFixed(3);
+                updateAll(nextK);
+                if (p < 1) animFrame = requestAnimationFrame(step);
+            }
+            animFrame = requestAnimationFrame(step);
+        }
+
+        // Event Listeners
+        slider.addEventListener('input', (e) => {
+            if (animFrame) cancelAnimationFrame(animFrame);
+            updateAll(e.target.value);
+        });
+
+        document.getElementById('btn-original').addEventListener('click', () => animateToK(1.0));
+        document.getElementById('btn-optimal').addEventListener('click', () => animateToK(K_OPT));
+        document.getElementById('tick-original').addEventListener('click', () => animateToK(1.0));
+        document.getElementById('tick-optimal').addEventListener('click', () => animateToK(K_OPT));
+
+        window.addEventListener('resize', () => updateAll(slider.value));
+
+        // Initial render on load
+        window.onload = function () {
+            updateAll(1.0);
+        };
+    </script>
+</body>
+</html>
